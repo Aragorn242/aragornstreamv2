@@ -1,0 +1,70 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Verificar archivos necesarios
+        run: |
+          test -f package.json || { echo "Falta package.json"; exit 1; }
+          test -f capacitor.config.json || { echo "Falta capacitor.config.json"; exit 1; }
+          test -f www/index.html || { echo "Falta www/index.html"; exit 1; }
+          test -f native/MainActivity.java || { echo "Falta native/MainActivity.java"; exit 1; }
+          test -f native/ScreenSharePlugin.java || { echo "Falta native/ScreenSharePlugin.java"; exit 1; }
+          test -f native/ScreenShareService.java || { echo "Falta native/ScreenShareService.java"; exit 1; }
+          echo "Archivos necesarios encontrados."
+          du -h www/index.html
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Crear proyecto Android
+        run: npx cap add android
+
+      - name: Instalar plugin nativo y permisos
+        run: python3 scripts/setup_android.py
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Compilar APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Verificar APK generado
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK" || { echo "No se generó el APK"; exit 1; }
+          ls -lh "$APK"
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aragorn-streaming-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

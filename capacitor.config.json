@@ -1,0 +1,6 @@
+{
+  "appId": "com.aragorn.streaming",
+  "appName": "Aragorn Streaming",
+  "webDir": "www",
+  "android": { "allowMixedContent": true }
+}
